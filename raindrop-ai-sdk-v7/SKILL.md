@@ -33,6 +33,67 @@ Pick the entrypoint by runtime:
 const raindrop = createRaindropAISDK({ writeKey: process.env.RAINDROP_WRITE_KEY! });
 ```
 
+## On Vercel
+
+When Raindrop is connected to the app's Vercel project from the Vercel Marketplace, authenticate with short-lived tokens instead of the write key, and don't add a `RAINDROP_WRITE_KEY` placeholder: Vercel adds the variables to the project. Install `@raindrop-ai/ai-sdk` 0.3.18 or later and `@vercel/integrations`:
+
+```bash
+npm install @raindrop-ai/ai-sdk@latest @vercel/integrations@latest
+```
+
+On Vercel, this registration authenticates with a token from `getIntegrationToken("raindrop")`, using `RAINDROP_WRITE_KEY` while Vercel can't issue one, and elsewhere with `RAINDROP_WRITE_KEY`:
+
+```ts
+import { raindrop } from "@raindrop-ai/ai-sdk";
+import { getIntegrationToken, IntegrationTokenError } from "@vercel/integrations";
+import { registerTelemetry } from "ai";
+
+const globalForRaindrop = globalThis as typeof globalThis & {
+  raindropTelemetry?: ReturnType<typeof raindrop>;
+};
+
+// Vercel sets VERCEL on deployments; `vercel env pull` writes VERCEL_OIDC_TOKEN for local runs.
+const onVercel = Boolean(process.env.VERCEL || process.env.VERCEL_OIDC_TOKEN);
+
+const TOKEN_RETRY_MS = 5 * 60 * 1000;
+let writeKeyUntil = 0;
+
+// A short-lived token for the connected Raindrop resource. When Vercel can't issue one
+// and RAINDROP_WRITE_KEY is set, the key is used for 5 minutes instead.
+async function vercelToken(): Promise<string> {
+  const writeKey = process.env.RAINDROP_WRITE_KEY;
+  if (writeKey && Date.now() < writeKeyUntil) return writeKey;
+  try {
+    return await getIntegrationToken("raindrop");
+  } catch (error) {
+    if (!writeKey) throw error;
+    if (Date.now() >= writeKeyUntil) {
+      writeKeyUntil = Date.now() + TOKEN_RETRY_MS;
+      console.warn(`[raindrop] No Vercel token (${errorLabel(error)}); using RAINDROP_WRITE_KEY for 5 minutes.`);
+    }
+    return writeKey;
+  }
+}
+
+// The error's code (like not_found) or class name, never its message.
+function errorLabel(error: unknown): string {
+  if (error instanceof IntegrationTokenError && /^[a-z_]{1,40}$/.test(error.code)) return error.code;
+  return error instanceof Error ? error.name : "error";
+}
+
+function register() {
+  // Reads RAINDROP_PROJECT_ID from the environment.
+  const telemetry = raindrop({ writeKey: onVercel ? vercelToken : process.env.RAINDROP_WRITE_KEY });
+  registerTelemetry(telemetry);
+  return telemetry;
+}
+
+// Register once per process, even when the dev server reloads this module.
+export const telemetry = (globalForRaindrop.raindropTelemetry ??= register());
+```
+
+Send buffered data after the response finishes with `after(() => telemetry.flush())` from `next/server`. With `wrap()`, pass the same `writeKey` and `projectId: process.env.RAINDROP_PROJECT_ID` to `createRaindropAISDK`. The project needs **Enable access to System Environment Variables** on for the `VERCEL` check. Locally, `vercel env pull` provides `VERCEL_OIDC_TOKEN`. Details: [Vercel Marketplace docs](https://www.raindrop.ai/docs/integrations/vercel-marketplace#keys-and-tokens).
+
 ## Choose the integration path
 
 Two supported paths on v7. **Prefer native telemetry** — it has no Proxy overhead and covers every AI SDK entry point, including `ToolLoopAgent`.

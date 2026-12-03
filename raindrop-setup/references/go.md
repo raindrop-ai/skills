@@ -68,6 +68,29 @@ func main() {
 - **`WithSpan`** captures nested work (retrieval, tool calls, chained prompts) so the trace shows the structure.
 - **`Close()`** must run before process exit — typically via `defer` — to flush queued events. Skipping it drops trailing events.
 
+## On Vercel
+
+When Raindrop is connected to the app's Vercel project from the Vercel Marketplace, authenticate with short-lived tokens instead of the write key. Install the Go SDK v0.1.9 or later:
+
+```bash
+go get github.com/raindrop-ai/go@v0.1.9
+```
+
+```go
+import (
+    "context"
+
+    raindrop "github.com/raindrop-ai/go"
+    "github.com/raindrop-ai/go/vercel"
+)
+
+client, err := raindrop.New(raindrop.WithWriteKeyFunc(func(ctx context.Context) (string, error) {
+    return vercel.IntegrationToken(ctx, "raindrop")
+}))
+```
+
+Each token names the connected project. Vercel sends the deployment's OIDC token in each request's `x-vercel-oidc-token` header, so start each handler with `r = vercel.ObserveRequest(r)`, or wrap it with `vercel.Middleware`, and flush with `r.Context()` (`client.Flush(r.Context())`). Locally, `vercel env pull` provides `VERCEL_OIDC_TOKEN`. Failures return a `*vercel.TokenError` with Vercel's error code. Details: [Tokens in every SDK](https://www.raindrop.ai/docs/integrations/vercel-marketplace#tokens-in-every-sdk).
+
 ## Projects
 
 Scope all telemetry from a client to a specific [project](https://raindrop.ai/docs/platform/projects) with the `WithProjectID` option. It sets the `X-Raindrop-Project-Id` header on every outbound request.
