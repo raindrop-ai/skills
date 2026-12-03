@@ -31,6 +31,66 @@ const raindrop = new Raindrop({
 
 ---
 
+## On Vercel
+
+When Raindrop is connected to the app's Vercel project from the Vercel Marketplace, authenticate with short-lived tokens instead of the write key. Install `raindrop-ai` 3.0.3 or later and `@vercel/integrations`:
+
+```bash
+npm install raindrop-ai@latest @vercel/integrations@latest
+```
+
+```typescript
+import { getIntegrationToken } from "@vercel/integrations";
+import { Raindrop } from "raindrop-ai";
+
+const raindrop = new Raindrop({ writeKey: () => getIntegrationToken("raindrop") });
+```
+
+The SDK calls the function each time it sends, and each token names the connected project. To send with `RAINDROP_WRITE_KEY` while Vercel can't issue a token, and off Vercel, use the `vercelToken` helper instead. Pass `projectId` with it, since the write key doesn't name a project:
+
+```typescript
+import { getIntegrationToken, IntegrationTokenError } from "@vercel/integrations";
+import { Raindrop } from "raindrop-ai";
+
+// Vercel sets VERCEL on deployments; `vercel env pull` writes VERCEL_OIDC_TOKEN for local runs.
+const onVercel = Boolean(process.env.VERCEL || process.env.VERCEL_OIDC_TOKEN);
+
+const TOKEN_RETRY_MS = 5 * 60 * 1000;
+let writeKeyUntil = 0;
+
+// A short-lived token for the connected Raindrop resource. When Vercel can't issue one
+// and RAINDROP_WRITE_KEY is set, the key is used for 5 minutes instead.
+async function vercelToken(): Promise<string> {
+  const writeKey = process.env.RAINDROP_WRITE_KEY;
+  if (writeKey && Date.now() < writeKeyUntil) return writeKey;
+  try {
+    return await getIntegrationToken("raindrop");
+  } catch (error) {
+    if (!writeKey) throw error;
+    if (Date.now() >= writeKeyUntil) {
+      writeKeyUntil = Date.now() + TOKEN_RETRY_MS;
+      console.warn(`[raindrop] No Vercel token (${errorLabel(error)}); using RAINDROP_WRITE_KEY for 5 minutes.`);
+    }
+    return writeKey;
+  }
+}
+
+// The error's code (like not_found) or class name, never its message.
+function errorLabel(error: unknown): string {
+  if (error instanceof IntegrationTokenError && /^[a-z_]{1,40}$/.test(error.code)) return error.code;
+  return error instanceof Error ? error.name : "error";
+}
+
+export const raindrop = new Raindrop({
+  writeKey: onVercel ? vercelToken : process.env.RAINDROP_WRITE_KEY,
+  projectId: process.env.RAINDROP_PROJECT_ID,
+});
+```
+
+Vercel provides the deployment's OIDC token with each request, so send during the request or its `after()` callback: in Next.js, `after(() => raindrop.forceFlush())`. Locally, `vercel env pull` provides `VERCEL_OIDC_TOKEN`. Details: [Tokens in every SDK](https://www.raindrop.ai/docs/integrations/vercel-marketplace#tokens-in-every-sdk).
+
+---
+
 ## Quick Start: Interaction API
 
 The Interaction API uses a simple three-step pattern:
