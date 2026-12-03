@@ -92,7 +92,21 @@ function register() {
 export const telemetry = (globalForRaindrop.raindropTelemetry ??= register());
 ```
 
-Send buffered data after the response finishes with `after(() => telemetry.flush())` from `next/server`. With `wrap()`, pass the same `writeKey` and `projectId: process.env.RAINDROP_PROJECT_ID` to `createRaindropAISDK`. The project needs **Enable access to System Environment Variables** on for the `VERCEL` check. Locally, `vercel env pull` provides `VERCEL_OIDC_TOKEN`. Details: [Vercel Marketplace docs](https://www.raindrop.ai/docs/integrations/vercel-marketplace#keys-and-tokens).
+This replaces the plain `registerTelemetry(raindrop())` below. Pass the user and conversation with each call, and send buffered data after the response finishes:
+
+```ts
+after(() => telemetry.flush()); // from "next/server"
+
+const result = streamText({
+  model,
+  messages,
+  // Only the keys marked true in includeRuntimeContext reach Raindrop.
+  runtimeContext: { userId, conversationId: id },
+  telemetry: { includeRuntimeContext: { userId: true, conversationId: true } },
+});
+```
+
+With `wrap()`, pass the same `writeKey` and `projectId: process.env.RAINDROP_PROJECT_ID` to `createRaindropAISDK`. The project needs **Enable access to System Environment Variables** on for the `VERCEL` check. Locally, `vercel env pull` provides `VERCEL_OIDC_TOKEN`. Details: [Vercel Marketplace docs](https://www.raindrop.ai/docs/integrations/vercel-marketplace#keys-and-tokens).
 
 ## Choose the integration path
 

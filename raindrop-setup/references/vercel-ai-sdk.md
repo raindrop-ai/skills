@@ -96,7 +96,7 @@ When Raindrop is connected to the app's Vercel project from the Vercel Marketpla
 npm install @raindrop-ai/ai-sdk@latest @vercel/integrations@latest
 ```
 
-On Vercel, this client authenticates with a token from `getIntegrationToken("raindrop")`, using `RAINDROP_WRITE_KEY` while Vercel can't issue one, and elsewhere with `RAINDROP_WRITE_KEY`:
+On Vercel, this AI SDK 6 client authenticates with a token from `getIntegrationToken("raindrop")`, using `RAINDROP_WRITE_KEY` while Vercel can't issue one, and elsewhere with `RAINDROP_WRITE_KEY`:
 
 ```typescript
 import { createRaindropAISDK } from "@raindrop-ai/ai-sdk";
@@ -137,7 +137,7 @@ export const raindrop = createRaindropAISDK({
 });
 ```
 
-Send buffered data after the response finishes with `after(() => raindrop.flush())` from `next/server`. Don't call `registerTelemetry` on AI SDK 6. If your model is an AI Gateway id string, pass it as `ai.gateway(modelId)` so the trace includes the model call. On AI SDK 7 with native telemetry, pass the same `writeKey` to the `raindrop()` integration factory and register it with `registerTelemetry`; the factory reads `RAINDROP_PROJECT_ID` from the environment. Locally, `vercel env pull` provides `VERCEL_OIDC_TOKEN`. Details: [Keys and tokens](https://www.raindrop.ai/docs/integrations/vercel-marketplace#keys-and-tokens).
+Send buffered data after the response finishes with `after(() => raindrop.flush())` from `next/server`. Don't call `registerTelemetry` on AI SDK 6. If your model is an AI Gateway id string, pass it as `ai.gateway(modelId)` so the trace includes the model call. On AI SDK 7, register native telemetry instead: pass the same `writeKey` to the `raindrop()` integration factory and register it once with `registerTelemetry` (it reads `RAINDROP_PROJECT_ID` from the environment), then pass the user with each call: `runtimeContext: { userId, conversationId }` and `telemetry: { includeRuntimeContext: { userId: true, conversationId: true } }`. Locally, `vercel env pull` provides `VERCEL_OIDC_TOKEN`. Details: [Keys and tokens](https://www.raindrop.ai/docs/integrations/vercel-marketplace#keys-and-tokens).
 
 ## Runtime support
 

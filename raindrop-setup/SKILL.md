@@ -28,7 +28,7 @@ Copy this checklist into your response and check off each item as you complete i
 - [ ] Phase 1: Check for existing Raindrop code
 - [ ] Phase 1: Identify package manager and check for RAINDROP_WRITE_KEY
 - [ ] Phase 1: Check for a Vercel project connected to Raindrop
-- [ ] Phase 1: Note any target project slug named in your instructions (it must end up in the SDK call)
+- [ ] Phase 1: Note any target project slug named in your instructions (it must end up in the SDK call; on a Vercel-connected project, the connection selects the project instead)
 - [ ] Phase 1: Match a Raindrop integration (or fall back to base SDK / HTTP API) and load the matching reference file
 - [ ] Phase 2: Write integration plan and present it to the user
 - [ ] Phase 2: Get explicit user approval before proceeding
@@ -57,7 +57,7 @@ Build enough understanding to write a plan you'd defend. The list below is *what
 
 - **The RAINDROP_WRITE_KEY.** Check for it in env files (`.env`, `.env.local`, `.env.development`, etc.) by grepping for the key name — don't read the full env file contents to avoid exposing other secrets. If it is missing, you will add a placeholder later, unless the project is Vercel-connected (next item).
 
-- **A Vercel project connected to Raindrop.** If `.vercel/project.json` exists, the app is linked to a Vercel project. Check whether a Raindrop resource from the Vercel Marketplace is connected to it: look for the name `RAINDROP_PROJECT_ID` in `.env.local` (it's there after `vercel env pull`; `grep -o '^[A-Z_]*RAINDROP_PROJECT_ID' .env.local` prints names only), or run `vercel env ls` and look for it among the variable names. Never print values. If you find it, this is a **Vercel-connected project**: follow [Vercel-connected projects](#vercel-connected-projects) through every phase. If the project is linked but you find neither, ask the user whether they installed Raindrop from the Vercel Marketplace and connected it to this project.
+- **A Vercel project connected to Raindrop.** If `.vercel/project.json` exists, the app is linked to a Vercel project. Check whether a Raindrop resource from the Vercel Marketplace is connected to it: look for the name `RAINDROP_PROJECT_ID` in `.env.local` (it's there after `vercel env pull`; `grep -o '^[A-Z_]*RAINDROP_PROJECT_ID' .env.local` prints names only), or run `vercel env ls` and look for it among the variable names. Never print values. If you find it, confirm with the user that Raindrop is connected to this project from the Vercel Marketplace (a `RAINDROP_PROJECT_ID` they added themselves for an existing Raindrop project is not a connection), unless their request already says so. Once confirmed, this is a **Vercel-connected project**: follow [Vercel-connected projects](#vercel-connected-projects) through every phase. If you find neither, or `.vercel/` is missing (it's gitignored, so a fresh clone isn't linked) but the app deploys to Vercel (a `vercel.json`, or the user says so), ask whether they installed Raindrop from the Vercel Marketplace for this project; `vercel link` and then `vercel env ls` confirm it.
 
 If the project structure is not immediately clear — monorepos, multiple apps, ambiguous layout — ask the user to point you to the right location rather than deep-scanning to figure it out.
 
@@ -160,11 +160,11 @@ When Raindrop was installed from the Vercel Marketplace and connected to the pro
   | Go | `raindrop.WithWriteKeyFunc` returning `vercel.IntegrationToken(ctx, "raindrop")` | v0.1.9 |
   | HTTP API | a token from `getIntegrationToken("raindrop")` as the `Authorization: Bearer` value | — |
 
-  Every `@raindrop-ai/*` package takes `writeKey` as a function the same way, and the Python integration packages take `api_key` as one (minimum versions are on the docs page below). If the reference file you loaded has no **On Vercel** section, pass the token function where it passes the write key; for TypeScript, take the `vercelToken` helper from `references/typescript.md`.
+  For TypeScript, use `vercelToken` when the project has `RAINDROP_WRITE_KEY`, and the plain function when the resource accepts tokens only. Every `@raindrop-ai/*` package takes `writeKey` as a function the same way, and the Python integration packages take `api_key` as one (minimum versions are on the docs page below). If the reference file you loaded has no **On Vercel** section, pass the token function where it passes the write key, in server code only; for TypeScript, take the `vercelToken` helper from `references/typescript.md`. The browser SDK (`references/browser.md`) runs in the page, where Vercel issues no token: it keeps `apiKey` set from `RAINDROP_WRITE_KEY`, so it can't send to a resource that accepts tokens only.
 - **System Environment Variables.** The TypeScript snippets switch to tokens when `VERCEL` or `VERCEL_OIDC_TOKEN` is set, so the Vercel project needs **Enable access to System Environment Variables** turned on. Tell the user.
 - **Connections with a prefix.** If the variable names carry a prefix (`STAGING_RAINDROP_PROJECT_ID`), read the prefixed variables and name the prefix in the token call: `"raindrop/STAGING"` in place of `"raindrop"`.
-- **SDK or trace drain, not both.** A Vercel trace drain can also send an AI SDK app's spans to Raindrop. If the user already set one up for this app, don't add the SDK, or conversation turns are recorded twice. Ask if you can't tell.
-- **Verify on a deployment.** After deploying, send a message and look for the event in Raindrop. If none arrives, the deployment's function logs show a Raindrop warning with the token error's code (such as `not_found` or `forbidden`), which the docs explain.
+- **SDK or trace drain, not both.** A Vercel trace drain can also send an AI SDK app's spans to Raindrop. If a Raindrop trace drain already delivers this app's events, don't add the SDK, or conversation turns are recorded twice. Drains need a Pro or Enterprise team (not a Pro trial), AI SDK 7 on Node.js routes, and a resource with a write key; otherwise use the SDK. Ask if you can't tell.
+- **Verify on a deployment.** After deploying, send a message and look for the event in the organization that **Open in Raindrop** opens. The install created that organization, so a Raindrop login or MCP connection to another organization won't show the event. If none arrives, the deployment's function logs show a Raindrop warning with the token error's code (such as `not_found` or `forbidden`), which the docs explain.
 
 Details: [Vercel Marketplace docs](https://www.raindrop.ai/docs/integrations/vercel-marketplace), especially [Keys and tokens](https://www.raindrop.ai/docs/integrations/vercel-marketplace#keys-and-tokens) (write key fallback, local runs, token errors) and [Tokens in every SDK](https://www.raindrop.ai/docs/integrations/vercel-marketplace#tokens-in-every-sdk).
 
@@ -280,7 +280,7 @@ A working integration that silently doesn't ship events looks identical to a wor
 4. **Tool spans (if applicable).** Each tool call appears as a nested span with input, output, and duration.
 5. **Properties.** Cost, latency, model, etc. visible on the event.
 
-If the Raindrop MCP server is connected, do these checks yourself with `list_events` / `search_events` instead of asking the user to look — and report what you found, including anything missing.
+If the Raindrop MCP server is connected, do these checks yourself with `list_events` / `search_events` instead of asking the user to look — and report what you found, including anything missing. On a Vercel-connected project, use it only if it's connected to the organization that **Open in Raindrop** opens.
 
 ### Optional enhancements
 
