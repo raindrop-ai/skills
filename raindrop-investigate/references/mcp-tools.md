@@ -487,12 +487,13 @@ Snapshot of your application: event/user/conversation counts with period-over-pe
 | `project` | string | Reuse a known project slug; discover it with `raindrop_list_projects` only when unknown; omit for the default project |
 
 ### `raindrop_list_signals`
-All signals for your organization (topics, regex, instrumented, metrics). Sorted by most recently created.
+All signals for your organization (topics, regex, instrumented, metrics). Sorted by most recently created. Each signal carries its `group_id` and `group_name`.
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
 | `limit` | int (1–100) | Max results (default: 25) |
 | `cursor` | string | Pagination cursor |
+| `group` | string | Only signals in this group: its ID or its exact name, e.g. `Negative` |
 | `project` | string | Reuse a known project slug; discover it with `raindrop_list_projects` only when unknown; omit for the default project |
 
 ### `raindrop_get_signal`
@@ -505,23 +506,6 @@ Signal metadata + occurrence count + timeseries trend in a single call. Use to u
 | `project` | string | Reuse a known project slug; discover it with `raindrop_list_projects` only when unknown; omit for the default project |
 
 Returns: signal definition, `occurrence_count`, and a `timeseries` array (hourly for periods ≤24h, daily otherwise).
-
-### `raindrop_list_signal_groups`
-Signal groups for your organization. Groups are collections of related signals (e.g. "errors", "performance").
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `limit` | int (1–100) | Max results (default: 25) |
-| `cursor` | string | Pagination cursor |
-| `project` | string | Reuse a known project slug; discover it with `raindrop_list_projects` only when unknown; omit for the default project |
-
-### `raindrop_get_signal_group`
-Single signal group with its member signals.
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `group_id` | string | Required |
-| `project` | string | Reuse a known project slug; discover it with `raindrop_list_projects` only when unknown; omit for the default project |
 
 ### Signal creation
 
