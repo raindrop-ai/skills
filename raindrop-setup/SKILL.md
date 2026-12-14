@@ -282,7 +282,7 @@ A working integration that silently doesn't ship events looks identical to a wor
 4. **Tool spans (if applicable).** Each tool call appears as a nested span with input, output, and duration.
 5. **Properties.** Cost, latency, model, etc. visible on the event.
 
-If the Raindrop MCP server is connected, do these checks yourself with `list_events` / `search_events` instead of asking the user to look — and report what you found, including anything missing. On a Vercel-connected project, use it only if it's connected to the organization that **Open in Raindrop** opens, and pass the resource's project slug as `project` on each call. The slug is the value of `RAINDROP_PROJECT_ID` (with the connection's prefix, if any), which isn't a secret: read only that line (`grep '^RAINDROP_PROJECT_ID=' .env.local`). If it isn't there, find the slug with `list_projects` in that organization, and ask the user if several projects fit.
+If the Raindrop MCP server is connected, do these checks yourself with `list_events` / `search_events` instead of asking the user to look — and report what you found, including anything missing. On a Vercel-connected project, use it only if it's connected to the organization that **Open in Raindrop** opens, and pass the resource's project slug as `project` on each call. Find the slug with `list_projects` in that organization: the resource's project has the name of the Raindrop resource in Vercel. Ask the user if several projects fit.
 
 ### Optional enhancements
 
