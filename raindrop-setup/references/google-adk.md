@@ -26,6 +26,7 @@ uv add raindrop-google-adk
 ## Quick Start
 
 ```python
+import asyncio
 import os
 from raindrop_google_adk import setup_google_adk
 from google.adk import Runner
@@ -51,16 +52,22 @@ user_msg = types.Content(
     role="user",
 )
 
-for event in runner.run(
-    user_id="user_123",  # id for end user
-    session_id="session_1",
-    new_message=user_msg,
-):
-    pass  # events flow through; telemetry captured automatically
+async def main():
+    try:
+        # The runner needs an existing session; create it before the first run.
+        await session_service.create_session(
+            app_name="my_app", user_id="user_123", session_id="session_1"
+        )
+        async for event in runner.run_async(
+            user_id="user_123",  # id for end user
+            session_id="session_1",
+            new_message=user_msg,
+        ):
+            pass  # events flow through; telemetry captured automatically
+    finally:
+        raindrop.shutdown()  # publish queued events before shutdown
 
-# ...
-
-raindrop.shutdown()  # publish queued events before shutdown
+asyncio.run(main())
 ```
 
 ## Projects
@@ -79,4 +86,4 @@ This sets the `X-Raindrop-Project-Id` header on every event. Single-project orgs
 ## Notes
 
 - Call `setup_google_adk` once at boot — all subsequent `Runner` instances are auto-patched.
-- The ADK's `user_id` / `session_id` go on `runner.run(...)`, not on the Raindrop client.
+- The ADK's `user_id` / `session_id` go on `runner.run_async(...)` (or `runner.run(...)`), not on the Raindrop client.

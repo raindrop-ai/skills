@@ -272,8 +272,18 @@ new Raindrop({
 
 ## Error Handling
 
-Exceptions are raised when errors occur while sending events. Implement
-appropriate error handling in the application.
+Tracking calls never throw on delivery problems: events are sent in the
+background, and failures are logged with `console.warn` / `console.error`.
+Retryable failures (network errors, `408`, `429`, `5xx`) are retried; other
+`4xx` responses are dropped with a warning. A `try`/`catch` around tracking
+calls won't see a failed send. To check delivery, for example at the end of
+a serverless handler, await `forceFlush()`: it never rejects and resolves to
+`{ delivered, timedOut, dropped, queued, inFlight }`.
+
+```typescript
+const result = await raindrop.forceFlush();
+if (!result.delivered) console.warn('Raindrop: some events were not delivered', result);
+```
 
 ---
 

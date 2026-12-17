@@ -104,14 +104,19 @@ Cloudflare Workers supports a subset of Node's `AsyncLocalStorage` when you
 enable `nodejs_compat`
 ([docs](https://developers.cloudflare.com/workers/runtime-apis/nodejs/asynclocalstorage/)).
 
-Import the Workers entrypoint:
+If `nodejs_compat` is enabled, import the Workers entrypoint:
 
 ```typescript
 import { createRaindropAISDK } from '@raindrop-ai/ai-sdk/workers';
 ```
 
-If `nodejs_compat` is not enabled, `node:async_hooks` is not available and
-AsyncLocalStorage-based context propagation cannot work.
+If `nodejs_compat` is not enabled, `node:async_hooks` is not available and the
+Workers entrypoint can't load. Import the browser entrypoint instead; events
+and traces still ship, without AsyncLocalStorage-based context propagation:
+
+```typescript
+import { createRaindropAISDK } from '@raindrop-ai/ai-sdk/browser';
+```
 
 ### Edge / browser runtimes
 
@@ -769,7 +774,7 @@ const parentIds = cm.getParentSpanIds();
 
 1. **Check your runtime** - AsyncLocalStorage-based propagation requires Node.js
    (or Cloudflare Workers with `nodejs_compat`)
-2. **Workers import** - On Cloudflare Workers, import
+2. **Workers import** - On Cloudflare Workers with `nodejs_compat`, import
    `@raindrop-ai/ai-sdk/workers`
 
 Ensure nested AI calls use the same `eventId` and set `send: { events: false }`
