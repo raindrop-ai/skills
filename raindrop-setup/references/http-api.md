@@ -108,7 +108,7 @@ For streaming interactions. Sent as a **single object** (not an array). Multiple
 }
 ```
 
-Send a final update with `"is_pending": false` (or omit it) and the complete `output` to finalize.
+Send a final update with `"is_pending": false` and the complete `output` to finalize. An update that leaves out `is_pending` counts as pending, so the final update must set it to `false`.
 
 ---
 
@@ -198,8 +198,8 @@ async function trackEvent(
   },
   // Omit to send to the org's default project (see "Selecting a project").
   projectId?: string
-) {
-  await fetch(`${RAINDROP_URL}events/track`, {
+): Promise<boolean> {
+  const res = await fetch(`${RAINDROP_URL}events/track`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -208,8 +208,21 @@ async function trackEvent(
     },
     body: JSON.stringify([event]),
   });
+  if (!res.ok) {
+    console.warn(`Raindrop: events/track returned ${res.status}: ${await res.text()}`);
+    return false;
+  }
+  const body: { rejected?: Array<{ index: number; issues: unknown[] }> } =
+    res.status === 204 ? {} : await res.json();
+  if (body.rejected?.length) {
+    console.warn("Raindrop: events rejected", JSON.stringify(body.rejected));
+    return false;
+  }
+  return true;
 }
 ```
+
+A `2xx` response means the valid items were queued. An invalid item is not queued: it is listed in the response's `rejected` array with its `index` and `issues`, while the rest of the request still goes through. Check both the status and `rejected`, and log failures rather than throwing, so telemetry never breaks your app.
 
 For serverless/edge: always `await` the fetch (or use `waitUntil` if available) — fire-and-forget will lose events when the runtime shuts down.
 
@@ -226,4 +239,6 @@ The SDKs buffer events and flush every ~1 second in batches of 10. For a minimal
 
 ## Retries
 
-On network failure, retry up to 3 times. The API is idempotent on `event_id`, so duplicate sends are safe.
+On a network error, a `408`, a `429` or a `5xx`, retry up to 3 times with backoff, honouring `Retry-After` when present. Don't retry other `4xx` responses, or items listed in `rejected`, without fixing the request.
+
+Retry with the exact same request body: the API recognizes a body it already processed and skips it. A body that differs, such as a new batch or a new timestamp, is processed again even when its `event_id`s are the same. For `track_partial`, a repeated update appends its `attachments` again and a repeated final update (`"is_pending": false`) runs analytics again, so don't rebuild those requests between attempts.

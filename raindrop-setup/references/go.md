@@ -89,7 +89,15 @@ Single-project orgs need nothing here: omit the option (or pass `"default"`) to 
 
 ## Serverless / short-lived processes
 
-`defer raindropClient.Close()` is not enough for AWS Lambda / Cloud Run handlers — the runtime can freeze the process before deferred functions complete. Call `Close()` (or its non-blocking flush variant if available in your version) explicitly before the handler returns.
+`defer raindropClient.Close()` is not enough for AWS Lambda / Cloud Run handlers — the runtime can freeze the process between invocations before deferred functions run. Create the client once at startup and reuse it across invocations. Call `Flush(ctx)` before each handler returns, so what that invocation tracked is delivered:
+
+```go
+if err := raindropClient.Flush(ctx); err != nil {
+    log.Printf("raindrop: %v", err) // safe to ignore; never means your own work failed
+}
+```
+
+Don't call `Close()` in the handler: it stops the client's background senders, and the next warm invocation would reuse a closed client. Keep `Close()` for process exit.
 
 ## Documentation
 
