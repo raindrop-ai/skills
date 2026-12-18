@@ -34,6 +34,18 @@ Authorization: Bearer <RAINDROP_WRITE_KEY>
 Content-Type: application/json
 ```
 
+### On Vercel
+
+When Raindrop is connected to the app's Vercel project from the Vercel Marketplace, send a short-lived resource token from `getIntegrationToken("raindrop")` (`@vercel/integrations`) in `Authorization: Bearer` in place of the write key. Call it for each request: it caches the token and refreshes it before it expires.
+
+```typescript
+import { getIntegrationToken } from "@vercel/integrations";
+
+const token = await getIntegrationToken("raindrop"); // pass as `writeKey` to the minimal client below
+```
+
+The token names the connected project. Get it during the request or its `after()` callback, where Vercel provides the deployment's OIDC token. Details: [Keys and tokens](https://www.raindrop.ai/docs/integrations/vercel-marketplace#keys-and-tokens).
+
 ---
 
 ## Selecting a project

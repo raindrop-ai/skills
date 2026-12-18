@@ -88,6 +88,57 @@ This sets the `X-Raindrop-Project-Id` header on every event. Single-project orgs
 Wrapped `generateText`, `streamText`, `generateObject`, and `streamObject` calls
 are now tracked.
 
+## On Vercel
+
+When Raindrop is connected to the app's Vercel project from the Vercel Marketplace, authenticate with short-lived tokens instead of the write key. Install the Raindrop SDK (version 0.3.18 or later) and `@vercel/integrations`:
+
+```bash
+npm install @raindrop-ai/ai-sdk@latest @vercel/integrations@latest
+```
+
+On Vercel, this AI SDK 6 client authenticates with a token from `getIntegrationToken("raindrop")`, using `RAINDROP_WRITE_KEY` while Vercel can't issue one, and elsewhere with `RAINDROP_WRITE_KEY`:
+
+```typescript
+import { createRaindropAISDK } from "@raindrop-ai/ai-sdk";
+import { getIntegrationToken, IntegrationTokenError } from "@vercel/integrations";
+
+// Vercel sets VERCEL on deployments; `vercel env pull` writes VERCEL_OIDC_TOKEN for local runs.
+const onVercel = Boolean(process.env.VERCEL || process.env.VERCEL_OIDC_TOKEN);
+
+const TOKEN_RETRY_MS = 5 * 60 * 1000;
+let writeKeyUntil = 0;
+
+// A short-lived token for the connected Raindrop resource. When Vercel can't issue one
+// and RAINDROP_WRITE_KEY is set, the key is used for 5 minutes instead.
+async function vercelToken(): Promise<string> {
+  const writeKey = process.env.RAINDROP_WRITE_KEY;
+  if (writeKey && Date.now() < writeKeyUntil) return writeKey;
+  try {
+    return await getIntegrationToken("raindrop");
+  } catch (error) {
+    if (!writeKey) throw error;
+    if (Date.now() >= writeKeyUntil) {
+      writeKeyUntil = Date.now() + TOKEN_RETRY_MS;
+      console.warn(`[raindrop] No Vercel token (${errorLabel(error)}); using RAINDROP_WRITE_KEY for 5 minutes.`);
+    }
+    return writeKey;
+  }
+}
+
+// The error's code (like not_found) or class name, never its message.
+function errorLabel(error: unknown): string {
+  if (error instanceof IntegrationTokenError && /^[a-z_]{1,40}$/.test(error.code)) return error.code;
+  return error instanceof Error ? error.name : "error";
+}
+
+export const raindrop = createRaindropAISDK({
+  writeKey: onVercel ? vercelToken : process.env.RAINDROP_WRITE_KEY,
+  projectId: process.env.RAINDROP_PROJECT_ID,
+});
+```
+
+Send buffered data after the response finishes with `after(() => raindrop.flush())` from `next/server`. Don't call `registerTelemetry` on AI SDK 6. If your model is an AI Gateway id string, pass it as `ai.gateway(modelId)` so the trace includes the model call. On AI SDK 7, register native telemetry instead: pass the same `writeKey` to the `raindrop()` integration factory and register it once with `registerTelemetry` (it reads `RAINDROP_PROJECT_ID` from the environment), then pass the user with each call: `runtimeContext: { userId, conversationId }` and `telemetry: { includeRuntimeContext: { userId: true, conversationId: true } }`. Locally, `vercel env pull` provides `VERCEL_OIDC_TOKEN`. Details: [Keys and tokens](https://www.raindrop.ai/docs/integrations/vercel-marketplace#keys-and-tokens).
+
 ## Runtime support
 
 ### Node.js

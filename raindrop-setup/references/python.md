@@ -42,6 +42,25 @@ raindrop.init(os.getenv("RAINDROP_WRITE_KEY"))
 #              bypass_otel_for_tools=True)
 ```
 
+### On Vercel
+
+When Raindrop is connected to the app's Vercel project from the Vercel Marketplace, authenticate with short-lived tokens instead of the write key. Install `raindrop-ai` 2.0.6 or later, and `vercel`, which gives the SDK each request's OIDC token:
+
+```bash
+pip install "raindrop-ai>=2.0.6" vercel
+```
+
+```python
+import raindrop.analytics as raindrop
+from raindrop.vercel import integration_token
+
+raindrop.init(api_key=lambda: integration_token("raindrop"))
+```
+
+The SDK calls the function each time it sends, and each token names the connected project. With `vercel` installed, `integration_token` picks up the OIDC token from each request's `x-vercel-oidc-token` header. Without it, pass the header from a request handler: `integration_token("raindrop", oidc_token=request.headers["x-vercel-oidc-token"])`. Failures raise `IntegrationTokenError` with Vercel's error code. Locally, `vercel env pull` provides `VERCEL_OIDC_TOKEN`.
+
+The Python integration packages take `api_key` as a function the same way; the minimum version of each is in [Tokens in every SDK](https://www.raindrop.ai/docs/integrations/vercel-marketplace#tokens-in-every-sdk).
+
 ### Projects
 
 Pass `project_id` to `raindrop.init(...)` to scope every event to a specific [project](https://raindrop.ai/docs/platform/projects). Under the hood this sets the `X-Raindrop-Project-Id` header on each request.

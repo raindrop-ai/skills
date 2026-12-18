@@ -430,11 +430,12 @@ Remove rows in a new version. Older versions still contain those rows. Returns t
 
 ### `raindrop_delete_dataset`
 
-Permanently delete whole datasets, including all versions, rows, and saved event copies. Returns the deleted slugs in `deleted`. To remove individual rows without erasing history, use `delete_dataset_rows` instead.
+Permanently delete whole datasets, including all versions, rows, and saved event copies. This can't be undone, so it takes two calls. Without `confirm_token`, it deletes nothing and returns `would_delete` (each dataset's name, row count, and version) with a `confirm_token`: show that to the user. Once they agree, call it again with the same `datasets` and that `confirm_token`; it returns the deleted slugs in `deleted`. If any dataset changed since the preview, even by a new version, nothing is deleted, so preview again. To remove individual rows without erasing history, use `delete_dataset_rows` instead.
 
 | Parameter | Type | Description |
 | --- | --- | --- |
 | `datasets` | array | Required 1–50 dataset slugs to delete |
+| `confirm_token` | string | Token from the preview the user approved; omit it to preview |
 
 ### `raindrop_create_dataset`
 
